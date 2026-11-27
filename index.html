@@ -423,7 +423,7 @@ function jsonOut(obj) {
 
     const state = {
       activeTab: 'client',
-      clientOnlyMode: false,
+      clientOnlyMode: false, lockedClientMode: false,
       filter: 'all',
       photos: [...samplePhotos],
       isDriveLive: false,
@@ -565,7 +565,7 @@ function jsonOut(obj) {
         const params = new URLSearchParams(window.location.search);
         if (params.get('script')) state.driveConfig.scriptUrl = params.get('script');
         if (params.get('folder')) state.driveConfig.jpgFolderId = params.get('folder');
-        if (params.get('mode') === 'client') state.clientOnlyMode = true;
+        if (params.get('mode') === 'client') {   state.clientOnlyMode = true;   state.lockedClientMode = true; }
       } catch (_) {}
 
       inputScriptUrl.value = state.driveConfig.scriptUrl || '';
@@ -656,7 +656,7 @@ function jsonOut(obj) {
       if (state.clientOnlyMode) {
         state.activeTab = 'client';
         photographerNav.classList.add('hidden');
-        btnExitClientOnly.classList.remove('hidden');
+        btnExitClientOnly.classList.toggle('hidden', state.lockedClientMode);
         headerSubtitle.textContent = 'Client Proofing Gallery — Tap photos to view full screen';
       } else {
         photographerNav.classList.remove('hidden');
