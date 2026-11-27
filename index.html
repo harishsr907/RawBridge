@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAWBridge — Client Proofing, RAW Auto-Copier &amp; Shoot Checklist</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+  <div class="mx-auto max-w-4xl px-4 py-6 sm:py-10">
+    <!-- Header -->
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 ring-1 ring-amber-400/30">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </span>
+        <div>
+          <h1 class="text-xl font-semibold tracking-tight text-white">RAWBridge</h1>
+          <p id="header-subtitle" class="text-xs text-slate-400">Client Proofing + RAW Auto-Copier</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher (Hidden in Client-Only Mode) -->
+      <div id="photographer-nav" class="flex flex-wrap items-center gap-2">
+        <div class="grid grid-cols-4 gap-1 rounded-xl bg-slate-900 p-1 ring-1 ring-slate-800" role="tablist" aria-label="App view">
+          <button id="tab-client" type="button" role="tab" aria-selected="true" class="rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors">
+            1. Client Gallery
+          </button>
+          <button id="tab-copier" type="button" role="tab" aria-selected="false" class="rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors">
+            2. RAW Auto-Copier
+          </button>
+          <button id="tab-drive" type="button" role="tab" aria-selected="false" class="rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors">
+            3. Drive Setup
+          </button>
+          <button id="tab-checklist" type="button" role="tab" aria-selected="false" class="rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors">
+            4. Checklist
+          </button>
+        </div>
+        <button id="btn-toggle-client-only" type="button" class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 hover:border-amber-400/50 hover:text-white">
+          Client View
+        </button>
+      </div>
+
+      <!-- Exit Client-Only Preview Button -->
+      <button id="btn-exit-client-only" type="button" class="hidden rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 hover:text-white">
+        Exit Client View
+      </button>
+    </header>
+
+    <!-- Status Toast -->
+    <div id="status-banner" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm"></div>
+
+    <!-- VIEW 1: CLIENT GALLERY -->
+    <section id="view-client" class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4 sm:p-5">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-semibold text-white">Client Proofing Gallery</h2>
+            <span id="gallery-source-badge" class="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">Sample Shoot</span>
+          </div>
+          <p class="text-xs text-slate-400">Tap any photo to view full screen, or tap + to quick-select.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-filter-all" type="button" class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white">
+            All (<span id="total-count-pill">6</span>)
+          </button>
+          <button id="btn-filter-selected" type="button" class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-white">
+            Selected (<span id="selected-count-pill">0</span>)
+          </button>
+          <button id="btn-submit-selection" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-300 sm:text-sm">
+            Submit Selection &rarr;
+          </button>
+        </div>
+      </div>
+
+      <!-- Photo Grid -->
+      <div id="gallery-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"></div>
+    </section>
+
+    <!-- VIEW 2: PHOTOGRAPHER RAW AUTO-COPIER -->
+    <section id="view-copier" class="hidden space-y-5">
+      <div class="grid gap-5 md:grid-cols-2">
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-base font-semibold text-white">1. Selected Photo List</h2>
+            <span id="parsed-count" class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-medium text-amber-400">0 files</span>
+          </div>
+          <p class="mb-3 text-xs text-slate-400">
+            Pull from Google Drive, auto-fill from Client Gallery, or paste names/numbers (e.g. <code class="text-slate-300">DSC_0101, 0104</code>).
+          </p>
+          <textarea
+            id="selection-input"
+            rows="4"
+            placeholder="DSC_0101.JPG, DSC_0104.JPG"
+            class="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+          ></textarea>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button id="btn-fetch-drive-selection" type="button" class="rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-300 ring-1 ring-sky-400/30 hover:bg-sky-500/25">
+              Pull from Drive
+            </button>
+            <button id="btn-load-sample-list" type="button" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800">
+              Load Sample Picks
+            </button>
+            <button id="btn-clear-list" type="button" class="rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-800">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
+          <h2 class="mb-1 text-base font-semibold text-white">2. RAW &amp; Destination Folders</h2>
+          <p class="mb-4 text-xs text-slate-400">
+            Choose local/SSD folders in Chrome/Edge, or trigger Drive-to-Drive copy if configured in Drive Setup.
+          </p>
+
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5">
+              <div class="min-w-0">
+                <p class="text-xs font-medium text-slate-300">Source RAW Folder</p>
+                <p id="source-folder-name" class="truncate text-xs text-slate-500">Sample: /Shoot_RAW (6 .NEF files)</p>
+              </div>
+              <button id="btn-pick-source" type="button" class="shrink-0 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700">
+                Choose Folder
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5">
+              <div class="min-w-0">
+                <p class="text-xs font-medium text-slate-300">Selected Output Folder</p>
+                <p id="dest-folder-name" class="truncate text-xs text-slate-500">Sample: /Selected_RAW</p>
+              </div>
+              <button id="btn-pick-dest" type="button" class="shrink-0 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700">
+                Choose Folder
+              </button>
+            </div>
+          </div>
+
+          <button id="btn-run-copy" type="button" class="mt-4 w-full rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-300">
+            Match &amp; Copy Selected RAWs
+          </button>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-white">Automation Log</h3>
+          <span id="copy-summary" class="text-xs text-slate-400">Waiting to run</span>
+        </div>
+        <div class="mb-3 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+          <div id="copy-progress-bar" class="h-full rounded-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <ul id="copy-log" class="space-y-1.5 text-xs text-slate-300">
+          <li class="text-slate-500">Select photos in Client Gallery or load sample picks, then click "Match &amp; Copy Selected RAWs".</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- VIEW 3: GOOGLE DRIVE & APPS SCRIPT SETUP -->
+    <section id="view-drive" class="hidden space-y-5">
+      <div class="grid gap-5 md:grid-cols-2">
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Connect Your Google Drive</h2>
+            <p class="text-xs text-slate-400">Paste your Apps Script Web App URL and Drive folder links below.</p>
+          </div>
+
+          <div>
+            <label for="input-script-url" class="mb-1 block text-xs font-medium text-slate-300">Apps Script Web App URL</label>
+            <input
+              id="input-script-url"
+              type="url"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="input-jpg-folder" class="mb-1 block text-xs font-medium text-slate-300">Drive JPG Folder URL or ID (for Client Gallery)</label>
+            <input
+              id="input-jpg-folder"
+              type="text"
+              placeholder="https://drive.google.com/drive/folders/1AbC..."
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="input-drive-raw-folder" class="mb-1 block text-xs font-medium text-slate-300">Drive RAW Folder ID (optional)</label>
+              <input
+                id="input-drive-raw-folder"
+                type="text"
+                placeholder="Only if RAWs are in Drive"
+                class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label for="input-drive-dest-folder" class="mb-1 block text-xs font-medium text-slate-300">Drive Selected Folder ID (optional)</label>
+              <input
+                id="input-drive-dest-folder"
+                type="text"
+                placeholder="Only if copying in Drive"
+                class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="btn-save-drive-config" type="button" class="rounded-xl bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-700">
+              Save Settings
+            </button>
+            <button id="btn-load-drive-photos" type="button" class="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-300">
+              Load JPGs from Drive
+            </button>
+            <button id="btn-copy-client-link" type="button" class="rounded-xl border border-sky-500/40 bg-sky-500/10 px-3.5 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/20">
+              Copy Client Link
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-white">Apps Script (<code class="text-amber-400">Code.gs</code>)</h2>
+            <button id="btn-copy-script" type="button" class="rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/25">
+              Copy Script
+            </button>
+          </div>
+          <ol class="list-decimal space-y-1 pl-4 text-xs text-slate-400">
+            <li>Open <span class="text-slate-200">script.google.com</span> &rarr; click <span class="text-slate-200">New project</span>.</li>
+            <li>Paste the code below into <code class="text-slate-300">Code.gs</code> and save.</li>
+            <li>Click <span class="text-slate-200">Deploy &rarr; New deployment &rarr; Web app</span>.</li>
+            <li>Set <span class="text-slate-200">Execute as: Me</span> and <span class="text-slate-200">Who has access: Anyone</span>, then paste the URL on the left.</li>
+          </ol>
+          <pre id="apps-script-code" class="max-h-56 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-emerald-300"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: PRE & POST SHOOT CHECKLIST -->
+    <section id="view-checklist" class="hidden space-y-5">
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-white">Shoot Workflow Checklist</h2>
+            <p class="text-xs text-slate-400">Track your pre-shoot prep and post-shoot delivery steps (auto-saved).</p>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-950/70 p-1">
+            <button id="chk-tab-pre" type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors">
+              Pre-Shoot
+            </button>
+            <button id="chk-tab-post" type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors">
+              Post-Shoot
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <div class="mb-1.5 flex items-center justify-between text-xs">
+            <span id="chk-phase-label" class="font-medium text-slate-300">Pre-Shoot Prep</span>
+            <span id="chk-progress-text" class="font-medium text-amber-400">0 of 0 done</span>
+          </div>
+          <div class="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+            <div id="chk-progress-bar" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <form id="chk-add-form" class="mb-4 flex gap-2">
+          <label for="chk-new-input" class="sr-only">Add checklist step</label>
+          <input
+            id="chk-new-input"
+            type="text"
+            placeholder="Add a step (e.g. Pack ND filters)..."
+            class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+          />
+          <button type="submit" class="shrink-0 rounded-xl bg-amber-400 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-300 sm:text-sm">
+            Add
+          </button>
+        </form>
+
+        <ul id="chk-list" class="space-y-2"></ul>
+      </div>
+    </section>
+  </div>
+
+  <!-- FULL-SCREEN LIGHTBOX MODAL -->
+  <div id="lightbox-modal" class="fixed inset-0 z-50 hidden flex-col bg-slate-950/95 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Full screen photo preview">
+    <div class="flex items-center justify-between border-b border-slate-800/80 px-4 py-3 sm:px-6">
+      <div class="min-w-0">
+        <p id="lb-title" class="truncate text-sm font-semibold text-white"></p>
+        <p id="lb-counter" class="text-xs text-slate-400"></p>
+      </div>
+      <button id="lb-close" type="button" class="rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700">
+        Close &times;
+      </button>
+    </div>
+
+    <div class="flex flex-1 items-center justify-center overflow-hidden p-3 sm:p-6">
+      <img id="lb-img" src="" alt="" class="hidden max-h-full max-w-full rounded-xl object-contain shadow-2xl" />
+      <div id="lb-sample-box" class="hidden aspect-[4/3] w-full max-w-2xl items-center justify-center rounded-2xl shadow-2xl">
+        <span id="lb-sample-label" class="rounded-xl bg-slate-950/70 px-4 py-2 text-sm font-semibold text-white"></span>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-3 border-t border-slate-800/80 px-4 py-3.5 sm:px-6">
+      <button id="lb-prev" type="button" class="rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700 sm:text-sm">
+        &larr; Prev
+      </button>
+      <button id="lb-toggle-select" type="button" class="rounded-xl px-5 py-2 text-xs font-semibold transition-colors sm:text-sm"></button>
+      <button id="lb-next" type="button" class="rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700 sm:text-sm">
+        Next &rarr;
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const RAW_EXTENSIONS = ['.nef', '.cr3', '.cr2', '.arw', '.raf', '.dng', '.orf', '.rw2'];
+    const DRIVE_STORAGE_KEY = 'rawbridge_drive_config_v1';
+    const CHECKLIST_STORAGE_KEY = 'rawbridge_checklist_v1';
+
+    const APPS_SCRIPT_TEMPLATE = `function doGet(e) {
+  var action = e.parameter.action || 'list';
+  var folderId = e.parameter.folderId;
+  var folder = DriveApp.getFolderById(folderId);
+
+  if (action === 'getSelection') {
+    var files = folder.getFilesByName('client_selection.json');
+    if (!files.hasNext()) {
+      return jsonOut({ ok: true, selected: [] });
+    }
+    var data = JSON.parse(files.next().getBlob().getDataAsString());
+    return jsonOut({ ok: true, selected: data.selected || [] });
+  }
+
+  var photos = [];
+  var iter = folder.getFiles();
+  while (iter.hasNext()) {
+    var f = iter.next();
+    var name = f.getName();
+    if (/\\.(jpe?g|png)$/i.test(name)) {
+      photos.push({
+        id: name.replace(/\\.[^/.]+$/, ''),
+        name: name,
+        thumbUrl: 'https://drive.google.com/thumbnail?id=' + f.getId() + '&sz=w600'
+      });
+    }
+  }
+  photos.sort(function(a, b) { return a.name.localeCompare(b.name); });
+  return jsonOut({ ok: true, photos: photos });
+}
+
+function doPost(e) {
+  var body = JSON.parse(e.postData.contents);
+  var folder = DriveApp.getFolderById(body.folderId);
+  var payload = JSON.stringify({ selected: body.selected || [], updatedAt: new Date().toISOString() });
+
+  var existing = folder.getFilesByName('client_selection.json');
+  if (existing.hasNext()) {
+    existing.next().setContent(payload);
+  } else {
+    folder.createFile('client_selection.json', payload, MimeType.PLAIN_TEXT);
+  }
+
+  var copied = [];
+  if (body.rawFolderId && body.destFolderId) {
+    var rawFolder = DriveApp.getFolderById(body.rawFolderId);
+    var destFolder = DriveApp.getFolderById(body.destFolderId);
+    var rawIter = rawFolder.getFiles();
+    var bases = (body.selected || []).map(function(s) {
+      return s.replace(/\\.[^/.]+$/, '').toLowerCase();
+    });
+    while (rawIter.hasNext()) {
+      var rf = rawIter.next();
+      var rBase = rf.getName().replace(/\\.[^/.]+$/, '').toLowerCase();
+      if (bases.indexOf(rBase) !== -1) {
+        rf.makeCopy(rf.getName(), destFolder);
+        copied.push(rf.getName());
+      }
+    }
+  }
+  return jsonOut({ ok: true, saved: (body.selected || []).length, copiedInDrive: copied });
+}
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    const samplePhotos = [
+      { id: 'DSC_0101', name: 'DSC_0101.JPG', title: 'Bride Portrait', colorA: '#f59e0b', colorB: '#78350f' },
+      { id: 'DSC_0102', name: 'DSC_0102.JPG', title: 'Ring Detail', colorA: '#ec4899', colorB: '#831843' },
+      { id: 'DSC_0103', name: 'DSC_0103.JPG', title: 'Ceremony Wide', colorA: '#38bdf8', colorB: '#0c4a6e' },
+      { id: 'DSC_0104', name: 'DSC_0104.JPG', title: 'First Dance', colorA: '#a855f7', colorB: '#4c1d95' },
+      { id: 'DSC_0105', name: 'DSC_0105.JPG', title: 'Family Group', colorA: '#10b981', colorB: '#064e3b' },
+      { id: 'DSC_0106', name: 'DSC_0106.JPG', title: 'Sunset Couple', colorA: '#fb7185', colorB: '#881337' }
+    ];
+
+    const sampleRawFolder = samplePhotos.map((p) => `${p.id}.NEF`);
+
+    const defaultChecklist = {
+      pre: [
+        { id: 1, text: 'Format memory cards in camera', done: false },
+        { id: 2, text: 'Charge camera & flash batteries to 100%', done: false },
+        { id: 3, text: 'Clean lenses and check sensor', done: false },
+        { id: 4, text: 'Pack tripod, spare body, and tether cable', done: false }
+      ],
+      post: [
+        { id: 5, text: 'Back up RAW files to two separate drives', done: false },
+        { id: 6, text: 'Upload JPG previews to Google Drive & share client link', done: false },
+        { id: 7, text: 'Pull client selection & auto-copy matching RAWs', done: false },
+        { id: 8, text: 'Color grade, export & deliver final gallery', done: false }
+      ]
+    };
+
+    const state = {
+      activeTab: 'client',
+      clientOnlyMode: false,
+      filter: 'all',
+      photos: [...samplePhotos],
+      isDriveLive: false,
+      selectedIds: new Set(['DSC_0101', 'DSC_0104']),
+      lightboxIndex: -1,
+      sourceDirHandle: null,
+      destDirHandle: null,
+      driveConfig: {
+        scriptUrl: '',
+        jpgFolderId: '',
+        rawFolderId: '',
+        destFolderId: ''
+      },
+      checklistPhase: 'pre',
+      checklistNextId: 9,
+      checklist: JSON.parse(JSON.stringify(defaultChecklist))
+    };
+
+    const headerSubtitle = document.getElementById('header-subtitle');
+    const photographerNav = document.getElementById('photographer-nav');
+    const btnToggleClientOnly = document.getElementById('btn-toggle-client-only');
+    const btnExitClientOnly = document.getElementById('btn-exit-client-only');
+
+    const tabClient = document.getElementById('tab-client');
+    const tabCopier = document.getElementById('tab-copier');
+    const tabDrive = document.getElementById('tab-drive');
+    const tabChecklist = document.getElementById('tab-checklist');
+    const viewClient = document.getElementById('view-client');
+    const viewCopier = document.getElementById('view-copier');
+    const viewDrive = document.getElementById('view-drive');
+    const viewChecklist = document.getElementById('view-checklist');
+
+    const statusBanner = document.getElementById('status-banner');
+    const galleryGrid = document.getElementById('gallery-grid');
+    const gallerySourceBadge = document.getElementById('gallery-source-badge');
+    const totalCountPill = document.getElementById('total-count-pill');
+    const selectedCountPill = document.getElementById('selected-count-pill');
+    const btnFilterAll = document.getElementById('btn-filter-all');
+    const btnFilterSelected = document.getElementById('btn-filter-selected');
+    const btnSubmitSelection = document.getElementById('btn-submit-selection');
+
+    const lightboxModal = document.getElementById('lightbox-modal');
+    const lbTitle = document.getElementById('lb-title');
+    const lbCounter = document.getElementById('lb-counter');
+    const lbClose = document.getElementById('lb-close');
+    const lbImg = document.getElementById('lb-img');
+    const lbSampleBox = document.getElementById('lb-sample-box');
+    const lbSampleLabel = document.getElementById('lb-sample-label');
+    const lbPrev = document.getElementById('lb-prev');
+    const lbNext = document.getElementById('lb-next');
+    const lbToggleSelect = document.getElementById('lb-toggle-select');
+
+    const selectionInput = document.getElementById('selection-input');
+    const parsedCount = document.getElementById('parsed-count');
+    const btnFetchDriveSelection = document.getElementById('btn-fetch-drive-selection');
+    const btnLoadSampleList = document.getElementById('btn-load-sample-list');
+    const btnClearList = document.getElementById('btn-clear-list');
+    const btnPickSource = document.getElementById('btn-pick-source');
+    const btnPickDest = document.getElementById('btn-pick-dest');
+    const sourceFolderName = document.getElementById('source-folder-name');
+    const destFolderName = document.getElementById('dest-folder-name');
+    const btnRunCopy = document.getElementById('btn-run-copy');
+    const copySummary = document.getElementById('copy-summary');
+    const copyProgressBar = document.getElementById('copy-progress-bar');
+    const copyLog = document.getElementById('copy-log');
+
+    const inputScriptUrl = document.getElementById('input-script-url');
+    const inputJpgFolder = document.getElementById('input-jpg-folder');
+    const inputDriveRawFolder = document.getElementById('input-drive-raw-folder');
+    const inputDriveDestFolder = document.getElementById('input-drive-dest-folder');
+    const btnSaveDriveConfig = document.getElementById('btn-save-drive-config');
+    const btnLoadDrivePhotos = document.getElementById('btn-load-drive-photos');
+    const btnCopyClientLink = document.getElementById('btn-copy-client-link');
+    const btnCopyScript = document.getElementById('btn-copy-script');
+    const appsScriptCode = document.getElementById('apps-script-code');
+
+    const chkTabPre = document.getElementById('chk-tab-pre');
+    const chkTabPost = document.getElementById('chk-tab-post');
+    const chkPhaseLabel = document.getElementById('chk-phase-label');
+    const chkProgressText = document.getElementById('chk-progress-text');
+    const chkProgressBar = document.getElementById('chk-progress-bar');
+    const chkAddForm = document.getElementById('chk-add-form');
+    const chkNewInput = document.getElementById('chk-new-input');
+    const chkList = document.getElementById('chk-list');
+
+    function showBanner(message, type = 'info') {
+      statusBanner.textContent = message;
+      statusBanner.className =
+        type === 'error'
+          ? 'mb-5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200'
+          : type === 'success'
+          ? 'mb-5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200'
+          : 'mb-5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200';
+    }
+
+    function hideBanner() {
+      statusBanner.className = 'mb-5 hidden rounded-xl border px-4 py-3 text-sm';
+    }
+
+    function extractFolderId(input) {
+      const trimmed = (input || '').trim();
+      const match = trimmed.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+      return match ? match[1] : trimmed;
+    }
+
+    function getBaseName(filename) {
+      return filename.trim().replace(/\.[^/.]+$/, '').toLowerCase();
+    }
+
+    function parseSelectionText(rawText) {
+      return rawText
+        .split(/[\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    function loadSavedState() {
+      try {
+        const rawDrive = localStorage.getItem(DRIVE_STORAGE_KEY);
+        if (rawDrive) {
+          state.driveConfig = { ...state.driveConfig, ...JSON.parse(rawDrive) };
+        }
+      } catch (_) {}
+
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('script')) state.driveConfig.scriptUrl = params.get('script');
+        if (params.get('folder')) state.driveConfig.jpgFolderId = params.get('folder');
+        if (params.get('mode') === 'client') state.clientOnlyMode = true;
+      } catch (_) {}
+
+      inputScriptUrl.value = state.driveConfig.scriptUrl || '';
+      inputJpgFolder.value = state.driveConfig.jpgFolderId || '';
+      inputDriveRawFolder.value = state.driveConfig.rawFolderId || '';
+      inputDriveDestFolder.value = state.driveConfig.destFolderId || '';
+
+      try {
+        const rawChk = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+        if (rawChk) {
+          const parsed = JSON.parse(rawChk);
+          if (parsed && parsed.pre && parsed.post) {
+            state.checklist = parsed;
+            const allIds = [...parsed.pre, ...parsed.post].map((i) => i.id || 0);
+            state.checklistNextId = Math.max(9, ...allIds) + 1;
+          }
+        }
+      } catch (_) {}
+    }
+
+    function saveChecklist() {
+      try {
+        localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(state.checklist));
+      } catch (_) {}
+    }
+
+    function saveDriveConfigFromInputs() {
+      state.driveConfig = {
+        scriptUrl: inputScriptUrl.value.trim(),
+        jpgFolderId: extractFolderId(inputJpgFolder.value),
+        rawFolderId: extractFolderId(inputDriveRawFolder.value),
+        destFolderId: extractFolderId(inputDriveDestFolder.value)
+      };
+      inputJpgFolder.value = state.driveConfig.jpgFolderId;
+      inputDriveRawFolder.value = state.driveConfig.rawFolderId;
+      inputDriveDestFolder.value = state.driveConfig.destFolderId;
+
+      try {
+        localStorage.setItem(DRIVE_STORAGE_KEY, JSON.stringify(state.driveConfig));
+      } catch (_) {}
+      showBanner('Drive settings saved.', 'success');
+    }
+
+    function getVisiblePhotos() {
+      return state.filter === 'selected'
+        ? state.photos.filter((p) => state.selectedIds.has(p.id))
+        : state.photos;
+    }
+
+    function renderLightbox() {
+      const visible = getVisiblePhotos();
+      if (state.lightboxIndex < 0 || state.lightboxIndex >= visible.length) {
+        lightboxModal.classList.add('hidden');
+        lightboxModal.classList.remove('flex');
+        return;
+      }
+
+      const photo = visible[state.lightboxIndex];
+      const isSelected = state.selectedIds.has(photo.id);
+
+      lightboxModal.classList.remove('hidden');
+      lightboxModal.classList.add('flex');
+
+      lbTitle.textContent = photo.title || photo.name;
+      lbCounter.textContent = `Photo ${state.lightboxIndex + 1} of ${visible.length}`;
+
+      if (photo.thumbUrl) {
+        lbImg.src = photo.thumbUrl.replace('sz=w600', 'sz=w1600');
+        lbImg.alt = photo.name;
+        lbImg.classList.remove('hidden');
+        lbSampleBox.classList.add('hidden');
+        lbSampleBox.classList.remove('flex');
+      } else {
+        lbImg.classList.add('hidden');
+        lbSampleBox.classList.remove('hidden');
+        lbSampleBox.classList.add('flex');
+        lbSampleBox.style.background = `linear-gradient(135deg, ${photo.colorA || '#475569'}, ${photo.colorB || '#0f172a'})`;
+        lbSampleLabel.textContent = photo.name;
+      }
+
+      lbToggleSelect.textContent = isSelected ? 'Selected ✓' : 'Select Photo +';
+      lbToggleSelect.className = isSelected
+        ? 'rounded-xl bg-amber-400 px-5 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-300 sm:text-sm'
+        : 'rounded-xl border border-amber-400/60 bg-amber-400/15 px-5 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-400/25 sm:text-sm';
+    }
+
+    function renderTabs() {
+      if (state.clientOnlyMode) {
+        state.activeTab = 'client';
+        photographerNav.classList.add('hidden');
+        btnExitClientOnly.classList.remove('hidden');
+        headerSubtitle.textContent = 'Client Proofing Gallery — Tap photos to view full screen';
+      } else {
+        photographerNav.classList.remove('hidden');
+        btnExitClientOnly.classList.add('hidden');
+        headerSubtitle.textContent = 'Client Proofing + RAW Auto-Copier';
+      }
+
+      const tabs = [
+        { key: 'client', btn: tabClient, view: viewClient },
+        { key: 'copier', btn: tabCopier, view: viewCopier },
+        { key: 'drive', btn: tabDrive, view: viewDrive },
+        { key: 'checklist', btn: tabChecklist, view: viewChecklist }
+      ];
+      tabs.forEach((t) => {
+        const active = state.activeTab === t.key;
+        t.btn.setAttribute('aria-selected', String(active));
+        t.btn.className = active
+          ? 'rounded-lg bg-slate-800 px-2.5 py-2 text-xs font-semibold text-white'
+          : 'rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-400 hover:text-white';
+        t.view.classList.toggle('hidden', !active);
+      });
+    }
+
+    function renderGallery() {
+      totalCountPill.textContent = String(state.photos.length);
+      selectedCountPill.textContent = String(state.selectedIds.size);
+      gallerySourceBadge.textContent = state.isDriveLive ? 'Google Drive Live' : 'Sample Shoot';
+      gallerySourceBadge.className = state.isDriveLive
+        ? 'rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300'
+        : 'rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300';
+
+      btnFilterAll.className =
+        state.filter === 'all'
+          ? 'rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white'
+          : 'rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-white';
+      btnFilterSelected.className =
+        state.filter === 'selected'
+          ? 'rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white'
+          : 'rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-white';
+
+      const visiblePhotos = getVisiblePhotos();
+      galleryGrid.innerHTML = '';
+
+      if (visiblePhotos.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'col-span-full rounded-2xl border border-dashed border-slate-800 py-10 text-center text-sm text-slate-500';
+        empty.textContent = 'No photos selected yet. Switch to "All" and tap a few photos.';
+        galleryGrid.appendChild(empty);
+        return;
+      }
+
+      visiblePhotos.forEach((photo, idx) => {
+        const isSelected = state.selectedIds.has(photo.id);
+        const card = document.createElement('div');
+        card.className = isSelected
+          ? 'group relative overflow-hidden rounded-2xl border-2 border-amber-400 bg-slate-900 text-left transition-all'
+          : 'group relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 text-left transition-all hover:border-slate-600';
+
+        const thumbHtml = photo.thumbUrl
+          ? `<img src="${photo.thumbUrl}" alt="${photo.name}" class="h-full w-full object-cover" loading="lazy" />`
+          : `<span class="rounded-lg bg-slate-950/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">${photo.name}</span>`;
+
+        const bgStyle = photo.thumbUrl
+          ? ''
+          : `style="background: linear-gradient(135deg, ${photo.colorA || '#475569'}, ${photo.colorB || '#0f172a'});"`;
+
+        card.innerHTML = `
+          <button type="button" data-action="zoom" class="aspect-[4/3] w-full flex items-center justify-center relative overflow-hidden bg-slate-800 cursor-zoom-in" ${bgStyle}>
+            ${thumbHtml}
+            <span class="absolute left-2.5 bottom-2.5 rounded-md bg-slate-950/65 px-2 py-0.5 text-[10px] font-medium text-slate-200 opacity-0 transition-opacity group-hover:opacity-100">
+              Full screen
+            </span>
+          </button>
+          <button type="button" data-action="toggle" aria-label="Select ${photo.name}" class="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full shadow transition-transform active:scale-95 ${
+            isSelected ? 'bg-amber-400 text-slate-950 font-bold' : 'bg-slate-950/75 text-slate-200 hover:bg-slate-900'
+          }">
+            ${isSelected ? '&#10003;' : '+'}
+          </button>
+          <div class="flex items-center justify-between px-3 py-2.5">
+            <span class="truncate text-xs font-medium text-slate-200">${photo.title || photo.name}</span>
+            <span class="shrink-0 text-[11px] ${isSelected ? 'text-amber-400 font-semibold' : 'text-slate-500'}">
+              ${isSelected ? 'Selected' : 'Tap to zoom'}
+            </span>
+          </div>
+        `;
+
+        card.querySelector('[data-action="zoom"]').addEventListener('click', () => {
+          state.lightboxIndex = idx;
+          renderLightbox();
+        });
+
+        card.querySelector('[data-action="toggle"]').addEventListener('click', () => {
+          if (state.selectedIds.has(photo.id)) {
+            state.selectedIds.delete(photo.id);
+          } else {
+            state.selectedIds.add(photo.id);
+          }
+          renderGallery();
+        });
+
+        galleryGrid.appendChild(card);
+      });
+    }
+
+    function renderChecklist() {
+      const isPre = state.checklistPhase === 'pre';
+      chkTabPre.className = isPre
+        ? 'rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white'
+        : 'rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white';
+      chkTabPost.className = !isPre
+        ? 'rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white'
+        : 'rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white';
+
+      const items = state.checklist[state.checklistPhase];
+      const done = items.filter((i) => i.done).length;
+      const pct = items.length === 0 ? 0 : Math.round((done / items.length) * 100);
+
+      chkPhaseLabel.textContent = isPre ? 'Pre-Shoot Prep' : 'Post-Shoot Delivery';
+      chkProgressText.textContent = `${done} of ${items.length} done`;
+      chkProgressBar.style.width = `${pct}%`;
+
+      chkList.innerHTML = '';
+      if (items.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'rounded-xl border border-dashed border-slate-800 py-6 text-center text-xs text-slate-500';
+        empty.textContent = 'No steps yet. Add one above.';
+        chkList.appendChild(empty);
+        return;
+      }
+
+      items.forEach((item) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/75 px-3.5 py-2.5';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = item.done;
+        cb.id = `chk-${item.id}`;
+        cb.className = 'h-4 w-4 shrink-0 cursor-pointer rounded border-slate-600 bg-slate-900 accent-amber-400';
+        cb.addEventListener('change', () => {
+          item.done = !item.done;
+          saveChecklist();
+          renderChecklist();
+        });
+
+        const label = document.createElement('label');
+        label.htmlFor = `chk-${item.id}`;
+        label.className = item.done
+          ? 'flex-1 cursor-pointer text-sm text-slate-500 line-through'
+          : 'flex-1 cursor-pointer text-sm text-slate-200';
+        label.textContent = item.text;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'rounded-lg px-2 py-1 text-xs text-slate-500 hover:bg-slate-800 hover:text-rose-400';
+        delBtn.textContent = 'Remove';
+        delBtn.addEventListener('click', () => {
+          state.checklist[state.checklistPhase] = state.checklist[state.checklistPhase].filter((x) => x.id !== item.id);
+          saveChecklist();
+          renderChecklist();
+        });
+
+        li.appendChild(cb);
+        li.appendChild(label);
+        li.appendChild(delBtn);
+        chkList.appendChild(li);
+      });
+    }
+
+    function updateParsedCount() {
+      const tokens = parseSelectionText(selectionInput.value);
+      parsedCount.textContent = `${tokens.length} file${tokens.length === 1 ? '' : 's'}`;
+    }
+
+    async function loadPhotosFromDrive() {
+      saveDriveConfigFromInputs();
+      const { scriptUrl, jpgFolderId } = state.driveConfig;
+      if (!scriptUrl || !jpgFolderId) {
+        showBanner('Enter both your Apps Script Web App URL and Drive JPG Folder ID first.', 'error');
+        return;
+      }
+
+      showBanner('Loading JPGs from Google Drive...', 'info');
+      try {
+        const url = `${scriptUrl}?action=list&folderId=${encodeURIComponent(jpgFolderId)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.photos)) {
+          throw new Error('Unexpected response from Apps Script.');
+        }
+
+        state.photos = data.photos;
+        state.isDriveLive = true;
+        state.selectedIds.clear();
+        state.activeTab = 'client';
+        renderTabs();
+        renderGallery();
+        showBanner(`Loaded ${data.photos.length} photos from your Google Drive folder.`, 'success');
+      } catch (err) {
+        showBanner(`Could not load Drive folder: ${err.message}. Check your Apps Script deployment URL and permissions.`, 'error');
+      }
+    }
+
+    async function fetchSelectionFromDrive() {
+      const { scriptUrl, jpgFolderId } = state.driveConfig;
+      if (!scriptUrl || !jpgFolderId) {
+        showBanner('Set up your Apps Script URL and Drive JPG Folder ID in "3. Drive Setup" first.', 'info');
+        return;
+      }
+
+      showBanner('Fetching saved client selection from Drive...', 'info');
+      try {
+        const url = `${scriptUrl}?action=getSelection&folderId=${encodeURIComponent(jpgFolderId)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const picked = Array.isArray(data.selected) ? data.selected : [];
+        if (picked.length === 0) {
+          showBanner('No saved client selection found in that Drive folder yet.', 'info');
+          return;
+        }
+        selectionInput.value = picked.join(', ');
+        updateParsedCount();
+        showBanner(`Pulled ${picked.length} selected filenames from Google Drive.`, 'success');
+      } catch (err) {
+        showBanner(`Could not fetch Drive selection: ${err.message}`, 'error');
+      }
+    }
+
+    async function pickDirectory(target) {
+      if (!window.showDirectoryPicker) {
+        showBanner('Your current browser does not support folder access. Try Chrome or Edge on desktop, or use Sample Mode below.', 'info');
+        return;
+      }
+      try {
+        const handle = await window.showDirectoryPicker();
+        if (target === 'source') {
+          state.sourceDirHandle = handle;
+          sourceFolderName.textContent = `Local: /${handle.name}`;
+          sourceFolderName.className = 'truncate text-xs font-medium text-emerald-400';
+        } else {
+          state.destDirHandle = handle;
+          destFolderName.textContent = `Local: /${handle.name}`;
+          destFolderName.className = 'truncate text-xs font-medium text-emerald-400';
+        }
+        hideBanner();
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        showBanner('Folder picker is blocked in this view. Open raw_picker.html directly in Chrome or Edge to access your local/SSD/HDD folders.', 'info');
+      }
+    }
+
+    function matchesToken(rawFilename, token) {
+      const rawBase = getBaseName(rawFilename);
+      const tokenBase = getBaseName(token);
+      if (!tokenBase) return false;
+      return rawBase === tokenBase || rawBase.endsWith(tokenBase);
+    }
+
+    async function runAutoCopy() {
+      const tokens = parseSelectionText(selectionInput.value);
+      if (tokens.length === 0) {
+        showBanner('Add at least one selected photo name or number first.', 'error');
+        return;
+      }
+
+      copyLog.innerHTML = '';
+      copyProgressBar.style.width = '0%';
+
+      if (state.sourceDirHandle && state.destDirHandle) {
+        const rawFiles = [];
+        for await (const entry of state.sourceDirHandle.values()) {
+          if (entry.kind === 'file') {
+            const lower = entry.name.toLowerCase();
+            if (RAW_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+              rawFiles.push(entry);
+            }
+          }
+        }
+
+        let copied = 0;
+        for (let i = 0; i < tokens.length; i++) {
+          const token = tokens[i];
+          const match = rawFiles.find((fileEntry) => matchesToken(fileEntry.name, token));
+          const li = document.createElement('li');
+
+          if (match) {
+            const srcFile = await match.getFile();
+            const destFileHandle = await state.destDirHandle.getFileHandle(match.name, { create: true });
+            const writable = await destFileHandle.createWritable();
+            await writable.write(await srcFile.arrayBuffer());
+            await writable.close();
+            copied++;
+            li.className = 'text-emerald-400';
+            li.textContent = `Copied ${match.name} (matched "${token}")`;
+          } else {
+            li.className = 'text-rose-400';
+            li.textContent = `Not found in RAW folder: "${token}"`;
+          }
+
+          copyLog.appendChild(li);
+          const pct = Math.round(((i + 1) / tokens.length) * 100);
+          copyProgressBar.style.width = `${pct}%`;
+          copySummary.textContent = `${copied} of ${tokens.length} copied`;
+        }
+        showBanner(`Done! Copied ${copied} of ${tokens.length} RAW files into /${state.destDirHandle.name}.`, 'success');
+        return;
+      }
+
+      let matchedCount = 0;
+      tokens.forEach((token, idx) => {
+        const match = sampleRawFolder.find((rawName) => matchesToken(rawName, token));
+        const li = document.createElement('li');
+        if (match) {
+          matchedCount++;
+          li.className = 'text-emerald-400';
+          li.textContent = `[Sample] Matched "${token}" -> Copied ${match} to /Selected_RAW/`;
+        } else {
+          li.className = 'text-rose-400';
+          li.textContent = `[Sample] No RAW match found for "${token}"`;
+        }
+        copyLog.appendChild(li);
+        copyProgressBar.style.width = `${Math.round(((idx + 1) / tokens.length) * 100)}%`;
+      });
+
+      copySummary.textContent = `${matchedCount} of ${tokens.length} matched (Sample Mode)`;
+      showBanner(`Sample run complete: matched ${matchedCount} of ${tokens.length} RAW files.`, 'success');
+    }
+
+    tabClient.addEventListener('click', () => { state.activeTab = 'client'; hideBanner(); renderTabs(); });
+    tabCopier.addEventListener('click', () => { state.activeTab = 'copier'; hideBanner(); renderTabs(); });
+    tabDrive.addEventListener('click', () => { state.activeTab = 'drive'; hideBanner(); renderTabs(); });
+    tabChecklist.addEventListener('click', () => { state.activeTab = 'checklist'; hideBanner(); renderTabs(); });
+
+    btnToggleClientOnly.addEventListener('click', () => {
+      state.clientOnlyMode = true;
+      hideBanner();
+      renderTabs();
+    });
+
+    btnExitClientOnly.addEventListener('click', () => {
+      state.clientOnlyMode = false;
+      hideBanner();
+      renderTabs();
+    });
+
+    btnFilterAll.addEventListener('click', () => { state.filter = 'all'; state.lightboxIndex = -1; renderGallery(); });
+    btnFilterSelected.addEventListener('click', () => { state.filter = 'selected'; state.lightboxIndex = -1; renderGallery(); });
+
+    lbClose.addEventListener('click', () => {
+      state.lightboxIndex = -1;
+      renderLightbox();
+    });
+
+    lbPrev.addEventListener('click', () => {
+      const visible = getVisiblePhotos();
+      if (visible.length === 0) return;
+      state.lightboxIndex = (state.lightboxIndex - 1 + visible.length) % visible.length;
+      renderLightbox();
+    });
+
+    lbNext.addEventListener('click', () => {
+      const visible = getVisiblePhotos();
+      if (visible.length === 0) return;
+      state.lightboxIndex = (state.lightboxIndex + 1) % visible.length;
+      renderLightbox();
+    });
+
+    lbToggleSelect.addEventListener('click', () => {
+      const visible = getVisiblePhotos();
+      const photo = visible[state.lightboxIndex];
+      if (!photo) return;
+      if (state.selectedIds.has(photo.id)) {
+        state.selectedIds.delete(photo.id);
+      } else {
+        state.selectedIds.add(photo.id);
+      }
+      renderGallery();
+      renderLightbox();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (state.lightboxIndex < 0) return;
+      if (e.key === 'Escape') {
+        state.lightboxIndex = -1;
+        renderLightbox();
+      } else if (e.key === 'ArrowLeft') {
+        lbPrev.click();
+      } else if (e.key === 'ArrowRight') {
+        lbNext.click();
+      }
+    });
+
+    btnSubmitSelection.addEventListener('click', async () => {
+      const list = Array.from(state.selectedIds).map((id) => `${id}.JPG`);
+      selectionInput.value = list.join(', ');
+      updateParsedCount();
+
+      const { scriptUrl, jpgFolderId, rawFolderId, destFolderId } = state.driveConfig;
+      if (state.isDriveLive && scriptUrl && jpgFolderId) {
+        showBanner('Saving selection to Google Drive...', 'info');
+        try {
+          const res = await fetch(scriptUrl, {
+            method: 'POST',
+            body: JSON.stringify({ folderId: jpgFolderId, selected: list, rawFolderId, destFolderId })
+          });
+          const data = await res.json();
+          if (!state.clientOnlyMode) {
+            state.activeTab = 'copier';
+            renderTabs();
+          }
+          const extra = data.copiedInDrive && data.copiedInDrive.length > 0
+            ? ` Auto-copied ${data.copiedInDrive.length} RAWs inside Drive.`
+            : '';
+          showBanner(`Thank you! Saved ${list.length} selected photos to Google Drive.${extra}`, 'success');
+          return;
+        } catch (err) {
+          showBanner(`Saved locally, but Drive sync failed: ${err.message}`, 'error');
+        }
+      }
+
+      if (state.clientOnlyMode) {
+        showBanner(`Thank you! Your ${list.length} selected photos are ready: ${list.join(', ')}`, 'success');
+      } else {
+        state.activeTab = 'copier';
+        renderTabs();
+        showBanner(`Sent ${list.length} selected photos to RAW Auto-Copier.`, 'success');
+      }
+    });
+
+    selectionInput.addEventListener('input', updateParsedCount);
+    btnFetchDriveSelection.addEventListener('click', fetchSelectionFromDrive);
+    btnLoadSampleList.addEventListener('click', () => { selectionInput.value = 'DSC_0101.JPG, 0104, DSC_0106'; updateParsedCount(); });
+    btnClearList.addEventListener('click', () => { selectionInput.value = ''; updateParsedCount(); });
+    btnPickSource.addEventListener('click', () => pickDirectory('source'));
+    btnPickDest.addEventListener('click', () => pickDirectory('dest'));
+    btnRunCopy.addEventListener('click', runAutoCopy);
+    btnSaveDriveConfig.addEventListener('click', saveDriveConfigFromInputs);
+    btnLoadDrivePhotos.addEventListener('click', loadPhotosFromDrive);
+
+    btnCopyClientLink.addEventListener('click', async () => {
+      saveDriveConfigFromInputs();
+      const base = window.location.href.split('?')[0];
+      const params = new URLSearchParams({ mode: 'client' });
+      if (state.driveConfig.scriptUrl) params.set('script', state.driveConfig.scriptUrl);
+      if (state.driveConfig.jpgFolderId) params.set('folder', state.driveConfig.jpgFolderId);
+      const link = `${base}?${params.toString()}`;
+      try {
+        await copyText(link);
+        showBanner('Client-only link copied! Host this HTML file (e.g., Netlify Drop / GitHub Pages) to share it with clients.', 'success');
+      } catch (_) {
+        showBanner(`Client link: ${link}`, 'info');
+      }
+    });
+
+    btnCopyScript.addEventListener('click', async () => {
+      try {
+        await copyText(APPS_SCRIPT_TEMPLATE);
+        showBanner('Copied Code.gs to clipboard! Paste it into script.google.com.', 'success');
+      } catch (_) {
+        showBanner('Could not auto-copy. Select the code box and copy manually.', 'info');
+      }
+    });
+
+    chkTabPre.addEventListener('click', () => { state.checklistPhase = 'pre'; renderChecklist(); });
+    chkTabPost.addEventListener('click', () => { state.checklistPhase = 'post'; renderChecklist(); });
+    chkAddForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = chkNewInput.value.trim();
+      if (!text) return;
+      state.checklist[state.checklistPhase].push({ id: state.checklistNextId++, text, done: false });
+      chkNewInput.value = '';
+      saveChecklist();
+      renderChecklist();
+    });
+
+    appsScriptCode.textContent = APPS_SCRIPT_TEMPLATE;
+    loadSavedState();
+    selectionInput.value = 'DSC_0101.JPG, DSC_0104.JPG';
+    updateParsedCount();
+    renderTabs();
+    renderGallery();
+    renderChecklist();
+    if (state.clientOnlyMode && state.driveConfig.scriptUrl && state.driveConfig.jpgFolderId) {
+      loadPhotosFromDrive();
+    }
+  </script>
+</body>
+</html>
