@@ -682,7 +682,7 @@ function jsonOut(obj) {
 
     function renderGallery() {
       totalCountPill.textContent = String(state.photos.length);
-      selectedCountPill.textContent = String(state.selectedIds.size);
+      selectedCountPill.textContent = String(state.photos.filter((p) => state.selectedIds.has(p.id)).length);
       gallerySourceBadge.textContent = state.isDriveLive ? 'Google Drive Live' : 'Sample Shoot';
       gallerySourceBadge.className = state.isDriveLive
         ? 'rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300'
@@ -851,7 +851,7 @@ function jsonOut(obj) {
 
         state.photos = data.photos;
         state.isDriveLive = true;
-                try {           const selRes = await fetch(`${scriptUrl}?action=getSelection&folderId=${encodeURIComponent(jpgFolderId)}`);           const selData = await selRes.json();           if (Array.isArray(selData.selected)) {             selData.selected.forEach((name) => {               state.selectedIds.add(name.replace(/\.[^/.]+$/, ''));             });           }         } catch (_) {}
+                try {           const selRes = await fetch(`${scriptUrl}?action=getSelection&folderId=${encodeURIComponent(jpgFolderId)}`);           const selData = await selRes.json();           if (Array.isArray(selData.selected)) {             const validIds = new Set(state.photos.map((p) => p.id));             selData.selected.forEach((name) => {               const id = name.replace(/\.[^/.]+$/, '');               if (validIds.has(id)) state.selectedIds.add(id);             });           }         } catch (_) {}
         state.activeTab = 'client';
         renderTabs();
         renderGallery();
