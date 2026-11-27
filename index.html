@@ -95,8 +95,11 @@
           <button id="btn-filter-selected" type="button" class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-white">
             Selected (<span id="selected-count-pill">0</span>)
           </button>
-          <button           <button id="btn-clear-gallery-selection" type="button" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white">             Clear           </button> type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-300 sm:text-sm">
-            Submit Selection &rarr;
+          <button id="btn-clear-gallery-selection" type="button" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white">
+            Clear
+          </button>
+          <button id="btn-submit-selection" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-300 sm:text-sm">
+            Submit / Update Selection &rarr;
           </button>
         </div>
       </div>
@@ -507,7 +510,8 @@ function jsonOut(obj) {
     const selectedCountPill = document.getElementById('selected-count-pill');
     const btnFilterAll = document.getElementById('btn-filter-all');
     const btnFilterSelected = document.getElementById('btn-filter-selected');
-        const btnClearGallerySelection = document.getElementById('btn-clear-gallery-selection'); = document.getElementById('btn-submit-selection');
+    const btnClearGallerySelection = document.getElementById('btn-clear-gallery-selection');
+    const btnSubmitSelection = document.getElementById('btn-submit-selection');
 
     const lightboxModal = document.getElementById('lightbox-modal');
     const lbTitle = document.getElementById('lb-title');
@@ -1095,7 +1099,6 @@ function jsonOut(obj) {
       showBanner(`Sample run complete: matched ${matchedCount} of ${tokens.length} RAW files.`, 'success');
     }
 
-    // Project Switcher Events
     btnSaveProject.addEventListener('click', () => {
       saveDriveConfigFromInputs();
       const name = inputProjectName.value.trim();
@@ -1179,7 +1182,15 @@ function jsonOut(obj) {
     });
 
     btnFilterAll.addEventListener('click', () => { state.filter = 'all'; state.lightboxIndex = -1; renderGallery(); });
-        btnClearGallerySelection.addEventListener('click', () => {       state.selectedIds.clear();       state.filter = 'all';       state.lightboxIndex = -1;       renderGallery();       showBanner('Selection cleared. Pick your photos again and click Submit / Update Selection.', 'info');     });('click', () => { state.filter = 'selected'; state.lightboxIndex = -1; renderGallery(); });
+    btnFilterSelected.addEventListener('click', () => { state.filter = 'selected'; state.lightboxIndex = -1; renderGallery(); });
+
+    btnClearGallerySelection.addEventListener('click', () => {
+      state.selectedIds.clear();
+      state.filter = 'all';
+      state.lightboxIndex = -1;
+      renderGallery();
+      showBanner('Selection cleared. Pick your photos again and click Submit / Update Selection.', 'info');
+    });
 
     lbClose.addEventListener('click', () => {
       state.lightboxIndex = -1;
