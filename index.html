@@ -851,7 +851,7 @@ function jsonOut(obj) {
 
         state.photos = data.photos;
         state.isDriveLive = true;
-        state.selectedIds.clear();
+                try {           const selRes = await fetch(`${scriptUrl}?action=getSelection&folderId=${encodeURIComponent(jpgFolderId)}`);           const selData = await selRes.json();           if (Array.isArray(selData.selected)) {             selData.selected.forEach((name) => {               state.selectedIds.add(name.replace(/\.[^/.]+$/, ''));             });           }         } catch (_) {}
         state.activeTab = 'client';
         renderTabs();
         renderGallery();
