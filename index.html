@@ -17,7 +17,7 @@
 <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
   <div class="mx-auto max-w-4xl px-4 py-6 sm:py-10">
     <!-- Header -->
-    <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <header class="mb-4 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 ring-1 ring-amber-400/30">
           <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -56,6 +56,24 @@
         Exit Client View
       </button>
     </header>
+
+    <!-- Saved Projects Switcher Bar (Photographer Only) -->
+    <div id="project-bar" class="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-900/60 px-3.5 py-2.5">
+      <div class="flex min-w-0 flex-1 items-center gap-2.5">
+        <label for="project-select" class="shrink-0 text-xs font-medium text-slate-400">Active Project:</label>
+        <select id="project-select" class="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-white focus:border-amber-400 focus:outline-none">
+          <option value="">-- Current / Unsaved Shoot --</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-quick-load-project" type="button" class="rounded-lg bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-400/25">
+          Load Gallery
+        </button>
+        <button id="btn-quick-copy-link" type="button" class="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/20">
+          Copy Client Link
+        </button>
+      </div>
+    </div>
 
     <!-- Status Toast -->
     <div id="status-banner" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm"></div>
@@ -171,7 +189,25 @@
         <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-4">
           <div>
             <h2 class="text-base font-semibold text-white">Connect Your Google Drive</h2>
-            <p class="text-xs text-slate-400">Paste your Apps Script Web App URL and Drive folder links below.</p>
+            <p class="text-xs text-slate-400">Save each client shoot as a project so you can switch anytime.</p>
+          </div>
+
+          <div>
+            <label for="input-project-name" class="mb-1 block text-xs font-medium text-slate-300">Client / Project Name</label>
+            <div class="flex gap-2">
+              <input
+                id="input-project-name"
+                type="text"
+                placeholder="e.g. Deva Baby Shower"
+                class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+              <button id="btn-save-project" type="button" class="shrink-0 rounded-xl bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25">
+                Save Project
+              </button>
+              <button id="btn-delete-project" type="button" class="shrink-0 rounded-xl border border-slate-700 px-3 py-2 text-xs font-medium text-rose-400 hover:bg-slate-800">
+                Delete
+              </button>
+            </div>
           </div>
 
           <div>
@@ -325,6 +361,7 @@
   <script>
     const RAW_EXTENSIONS = ['.nef', '.cr3', '.cr2', '.arw', '.raf', '.dng', '.orf', '.rw2'];
     const DRIVE_STORAGE_KEY = 'rawbridge_drive_config_v1';
+    const PROJECTS_STORAGE_KEY = 'rawbridge_projects_v1';
     const CHECKLIST_STORAGE_KEY = 'rawbridge_checklist_v1';
 
     const APPS_SCRIPT_TEMPLATE = `function doGet(e) {
@@ -423,7 +460,8 @@ function jsonOut(obj) {
 
     const state = {
       activeTab: 'client',
-      clientOnlyMode: false, lockedClientMode: false,
+      clientOnlyMode: false,
+      lockedClientMode: false,
       filter: 'all',
       photos: [...samplePhotos],
       isDriveLive: false,
@@ -431,6 +469,8 @@ function jsonOut(obj) {
       lightboxIndex: -1,
       sourceDirHandle: null,
       destDirHandle: null,
+      projects: [],
+      activeProjectId: '',
       driveConfig: {
         scriptUrl: '',
         jpgFolderId: '',
@@ -444,6 +484,10 @@ function jsonOut(obj) {
 
     const headerSubtitle = document.getElementById('header-subtitle');
     const photographerNav = document.getElementById('photographer-nav');
+    const projectBar = document.getElementById('project-bar');
+    const projectSelect = document.getElementById('project-select');
+    const btnQuickLoadProject = document.getElementById('btn-quick-load-project');
+    const btnQuickCopyLink = document.getElementById('btn-quick-copy-link');
     const btnToggleClientOnly = document.getElementById('btn-toggle-client-only');
     const btnExitClientOnly = document.getElementById('btn-exit-client-only');
 
@@ -490,6 +534,9 @@ function jsonOut(obj) {
     const copyProgressBar = document.getElementById('copy-progress-bar');
     const copyLog = document.getElementById('copy-log');
 
+    const inputProjectName = document.getElementById('input-project-name');
+    const btnSaveProject = document.getElementById('btn-save-project');
+    const btnDeleteProject = document.getElementById('btn-delete-project');
     const inputScriptUrl = document.getElementById('input-script-url');
     const inputJpgFolder = document.getElementById('input-jpg-folder');
     const inputDriveRawFolder = document.getElementById('input-drive-raw-folder');
@@ -562,16 +609,24 @@ function jsonOut(obj) {
       } catch (_) {}
 
       try {
+        const rawProjects = localStorage.getItem(PROJECTS_STORAGE_KEY);
+        if (rawProjects) {
+          const parsed = JSON.parse(rawProjects);
+          if (Array.isArray(parsed)) state.projects = parsed;
+        }
+      } catch (_) {}
+
+      try {
         const params = new URLSearchParams(window.location.search);
         if (params.get('script')) state.driveConfig.scriptUrl = params.get('script');
         if (params.get('folder')) state.driveConfig.jpgFolderId = params.get('folder');
-        if (params.get('mode') === 'client') {   state.clientOnlyMode = true;   state.lockedClientMode = true; }
+        if (params.get('mode') === 'client') {
+          state.clientOnlyMode = true;
+          state.lockedClientMode = true;
+        }
       } catch (_) {}
 
-      inputScriptUrl.value = state.driveConfig.scriptUrl || '';
-      inputJpgFolder.value = state.driveConfig.jpgFolderId || '';
-      inputDriveRawFolder.value = state.driveConfig.rawFolderId || '';
-      inputDriveDestFolder.value = state.driveConfig.destFolderId || '';
+      syncDriveInputsFromState();
 
       try {
         const rawChk = localStorage.getItem(CHECKLIST_STORAGE_KEY);
@@ -583,6 +638,19 @@ function jsonOut(obj) {
             state.checklistNextId = Math.max(9, ...allIds) + 1;
           }
         }
+      } catch (_) {}
+    }
+
+    function syncDriveInputsFromState() {
+      inputScriptUrl.value = state.driveConfig.scriptUrl || '';
+      inputJpgFolder.value = state.driveConfig.jpgFolderId || '';
+      inputDriveRawFolder.value = state.driveConfig.rawFolderId || '';
+      inputDriveDestFolder.value = state.driveConfig.destFolderId || '';
+    }
+
+    function saveProjects() {
+      try {
+        localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(state.projects));
       } catch (_) {}
     }
 
@@ -606,7 +674,17 @@ function jsonOut(obj) {
       try {
         localStorage.setItem(DRIVE_STORAGE_KEY, JSON.stringify(state.driveConfig));
       } catch (_) {}
-      showBanner('Drive settings saved.', 'success');
+    }
+
+    function renderProjectsSelect() {
+      projectSelect.innerHTML = '<option value="">-- Current / Unsaved Shoot --</option>';
+      state.projects.forEach((proj) => {
+        const opt = document.createElement('option');
+        opt.value = proj.id;
+        opt.textContent = proj.name;
+        if (proj.id === state.activeProjectId) opt.selected = true;
+        projectSelect.appendChild(opt);
+      });
     }
 
     function getVisiblePhotos() {
@@ -656,10 +734,12 @@ function jsonOut(obj) {
       if (state.clientOnlyMode) {
         state.activeTab = 'client';
         photographerNav.classList.add('hidden');
+        projectBar.classList.add('hidden');
         btnExitClientOnly.classList.toggle('hidden', state.lockedClientMode);
         headerSubtitle.textContent = 'Client Proofing Gallery — Tap photos to view full screen';
       } else {
         photographerNav.classList.remove('hidden');
+        projectBar.classList.remove('hidden');
         btnExitClientOnly.classList.add('hidden');
         headerSubtitle.textContent = 'Client Proofing + RAW Auto-Copier';
       }
@@ -851,7 +931,20 @@ function jsonOut(obj) {
 
         state.photos = data.photos;
         state.isDriveLive = true;
-                try {           const selRes = await fetch(`${scriptUrl}?action=getSelection&folderId=${encodeURIComponent(jpgFolderId)}`);           const selData = await selRes.json();           if (Array.isArray(selData.selected)) {             const validIds = new Set(state.photos.map((p) => p.id));             selData.selected.forEach((name) => {               const id = name.replace(/\.[^/.]+$/, '');               if (validIds.has(id)) state.selectedIds.add(id);             });           }         } catch (_) {}
+        state.selectedIds.clear();
+
+        try {
+          const selRes = await fetch(`${scriptUrl}?action=getSelection&folderId=${encodeURIComponent(jpgFolderId)}`);
+          const selData = await selRes.json();
+          if (Array.isArray(selData.selected)) {
+            const validIds = new Set(state.photos.map((p) => p.id));
+            selData.selected.forEach((name) => {
+              const id = name.replace(/\.[^/.]+$/, '');
+              if (validIds.has(id)) state.selectedIds.add(id);
+            });
+          }
+        } catch (_) {}
+
         state.activeTab = 'client';
         renderTabs();
         renderGallery();
@@ -884,6 +977,21 @@ function jsonOut(obj) {
         showBanner(`Pulled ${picked.length} selected filenames from Google Drive.`, 'success');
       } catch (err) {
         showBanner(`Could not fetch Drive selection: ${err.message}`, 'error');
+      }
+    }
+
+    async function copyClientLink() {
+      saveDriveConfigFromInputs();
+      const base = window.location.href.split('?')[0];
+      const params = new URLSearchParams({ mode: 'client' });
+      if (state.driveConfig.scriptUrl) params.set('script', state.driveConfig.scriptUrl);
+      if (state.driveConfig.jpgFolderId) params.set('folder', state.driveConfig.jpgFolderId);
+      const link = `${base}?${params.toString()}`;
+      try {
+        await copyText(link);
+        showBanner('Client-only link copied! Send it to your client.', 'success');
+      } catch (_) {
+        showBanner(`Client link: ${link}`, 'info');
       }
     }
 
@@ -986,6 +1094,72 @@ function jsonOut(obj) {
       copySummary.textContent = `${matchedCount} of ${tokens.length} matched (Sample Mode)`;
       showBanner(`Sample run complete: matched ${matchedCount} of ${tokens.length} RAW files.`, 'success');
     }
+
+    // Project Switcher Events
+    btnSaveProject.addEventListener('click', () => {
+      saveDriveConfigFromInputs();
+      const name = inputProjectName.value.trim();
+      if (!name) {
+        showBanner('Enter a Client / Project Name first.', 'error');
+        return;
+      }
+      if (!state.driveConfig.jpgFolderId) {
+        showBanner('Enter the Drive JPG Folder URL or ID for this project.', 'error');
+        return;
+      }
+      const existing = state.projects.find((p) => p.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        existing.jpgFolderId = state.driveConfig.jpgFolderId;
+        existing.rawFolderId = state.driveConfig.rawFolderId;
+        existing.destFolderId = state.driveConfig.destFolderId;
+        state.activeProjectId = existing.id;
+      } else {
+        const id = 'proj_' + Date.now();
+        state.projects.push({
+          id,
+          name,
+          jpgFolderId: state.driveConfig.jpgFolderId,
+          rawFolderId: state.driveConfig.rawFolderId,
+          destFolderId: state.driveConfig.destFolderId
+        });
+        state.activeProjectId = id;
+      }
+      saveProjects();
+      renderProjectsSelect();
+      showBanner(`Saved project "${name}".`, 'success');
+    });
+
+    btnDeleteProject.addEventListener('click', () => {
+      if (!state.activeProjectId) {
+        showBanner('Select a saved project from the top dropdown to delete it.', 'info');
+        return;
+      }
+      const removed = state.projects.find((p) => p.id === state.activeProjectId);
+      state.projects = state.projects.filter((p) => p.id !== state.activeProjectId);
+      state.activeProjectId = '';
+      inputProjectName.value = '';
+      saveProjects();
+      renderProjectsSelect();
+      showBanner(`Deleted project "${removed ? removed.name : ''}".`, 'info');
+    });
+
+    projectSelect.addEventListener('change', () => {
+      const id = projectSelect.value;
+      state.activeProjectId = id;
+      if (!id) return;
+      const proj = state.projects.find((p) => p.id === id);
+      if (!proj) return;
+      inputProjectName.value = proj.name;
+      state.driveConfig.jpgFolderId = proj.jpgFolderId || '';
+      state.driveConfig.rawFolderId = proj.rawFolderId || '';
+      state.driveConfig.destFolderId = proj.destFolderId || '';
+      syncDriveInputsFromState();
+      saveDriveConfigFromInputs();
+      showBanner(`Switched to "${proj.name}". Click "Load Gallery" or "Pull from Drive".`, 'success');
+    });
+
+    btnQuickLoadProject.addEventListener('click', loadPhotosFromDrive);
+    btnQuickCopyLink.addEventListener('click', copyClientLink);
 
     tabClient.addEventListener('click', () => { state.activeTab = 'client'; hideBanner(); renderTabs(); });
     tabCopier.addEventListener('click', () => { state.activeTab = 'copier'; hideBanner(); renderTabs(); });
@@ -1095,23 +1269,12 @@ function jsonOut(obj) {
     btnPickSource.addEventListener('click', () => pickDirectory('source'));
     btnPickDest.addEventListener('click', () => pickDirectory('dest'));
     btnRunCopy.addEventListener('click', runAutoCopy);
-    btnSaveDriveConfig.addEventListener('click', saveDriveConfigFromInputs);
-    btnLoadDrivePhotos.addEventListener('click', loadPhotosFromDrive);
-
-    btnCopyClientLink.addEventListener('click', async () => {
+    btnSaveDriveConfig.addEventListener('click', () => {
       saveDriveConfigFromInputs();
-      const base = window.location.href.split('?')[0];
-      const params = new URLSearchParams({ mode: 'client' });
-      if (state.driveConfig.scriptUrl) params.set('script', state.driveConfig.scriptUrl);
-      if (state.driveConfig.jpgFolderId) params.set('folder', state.driveConfig.jpgFolderId);
-      const link = `${base}?${params.toString()}`;
-      try {
-        await copyText(link);
-        showBanner('Client-only link copied! Host this HTML file (e.g., Netlify Drop / GitHub Pages) to share it with clients.', 'success');
-      } catch (_) {
-        showBanner(`Client link: ${link}`, 'info');
-      }
+      showBanner('Drive settings saved.', 'success');
     });
+    btnLoadDrivePhotos.addEventListener('click', loadPhotosFromDrive);
+    btnCopyClientLink.addEventListener('click', copyClientLink);
 
     btnCopyScript.addEventListener('click', async () => {
       try {
@@ -1136,6 +1299,7 @@ function jsonOut(obj) {
 
     appsScriptCode.textContent = APPS_SCRIPT_TEMPLATE;
     loadSavedState();
+    renderProjectsSelect();
     selectionInput.value = 'DSC_0101.JPG, DSC_0104.JPG';
     updateParsedCount();
     renderTabs();
